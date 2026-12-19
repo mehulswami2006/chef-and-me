@@ -12,3 +12,4 @@ A direct, **zero-intermediary** restaurant ordering, table-booking, automated in
 - **Initial Architecture:** [docs/project_plan.md](docs/project_plan.md)
 - **Free-Tools-Only & Concurrency Hardening:** [docs/project_plan-2.md](docs/project_plan-2.md)
 - **Final Blueprint (QR Pickup, Auto-Pay, NFC, Local ML Camera & Device Modes):** [docs/project_plan-3.md](docs/project_plan-3.md)
+- **Extended Blueprint (Combo Inventory Sync, Voice Controls & Locked-Down Kiosk Role):** [docs/project_plan-4.md](docs/project_plan-4.md)
