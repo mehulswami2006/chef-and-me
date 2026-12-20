@@ -6,7 +6,7 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   PREPARING: ["READY", "CANCELLED"],
   READY: ["PICKED_UP", "EXPIRED"],
   PICKED_UP: [],
-  EXPIRED: [],
+  EXPIRED: ["PAID", "REFUND_REQUIRED"],
   CANCELLED: [],
   REFUND_REQUIRED: ["CANCELLED"],
 };

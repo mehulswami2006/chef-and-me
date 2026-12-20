@@ -5,24 +5,38 @@ import rateLimit from "@fastify/rate-limit";
 import type { AppDb } from "@chef-and-me/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuthRoutes } from "./routes/auth.js";
+import { registerBookingRoutes } from "./routes/bookings.js";
+import { registerCheckoutRoutes } from "./routes/checkout.js";
 import { registerInventoryRoutes } from "./routes/inventory.js";
 import { registerMenuRoutes } from "./routes/menu.js";
 import type { RealtimeEmitter } from "./services/outbox.js";
+import {
+  createPaymentProvider,
+  type PaymentProvider,
+} from "./services/payment-provider.js";
+import { createPushDispatcher, type PushDispatcher } from "./services/push.js";
 
 export interface BuildAppOptions {
   db: AppDb;
   emitter?: RealtimeEmitter | null;
+  paymentProvider?: PaymentProvider;
+  push?: PushDispatcher;
   enableRateLimit?: boolean;
 }
 
-export async function buildApp(
-  opts: BuildAppOptions,
-): Promise<{ app: FastifyInstance; setEmitter: (e: RealtimeEmitter) => void }> {
+export async function buildApp(opts: BuildAppOptions): Promise<{
+  app: FastifyInstance;
+  setEmitter: (e: RealtimeEmitter) => void;
+  paymentProvider: PaymentProvider;
+  push: PushDispatcher;
+}> {
   let emitter: RealtimeEmitter | null = opts.emitter ?? null;
   const getEmitter = () => emitter;
   const setEmitter = (e: RealtimeEmitter) => {
     emitter = e;
   };
+  const paymentProvider = opts.paymentProvider ?? createPaymentProvider();
+  const push = opts.push ?? createPushDispatcher(opts.db);
 
   const app = Fastify({ logger: false });
 
@@ -48,6 +62,20 @@ export async function buildApp(
   registerAuthRoutes(app, opts.db);
   registerMenuRoutes(app, opts.db, getEmitter);
   registerInventoryRoutes(app, opts.db, getEmitter);
+  registerCheckoutRoutes({
+    app,
+    db: opts.db,
+    paymentProvider,
+    getEmitter,
+    push,
+  });
+  registerBookingRoutes({
+    app,
+    db: opts.db,
+    paymentProvider,
+    getEmitter,
+    push,
+  });
 
-  return { app, setEmitter };
+  return { app, setEmitter, paymentProvider, push };
 }

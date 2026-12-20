@@ -2,6 +2,7 @@ import { createDbConnection, runMigrations, seedDatabase } from "@chef-and-me/db
 import { Server as SocketIOServer } from "socket.io";
 import { buildApp } from "./app.js";
 import { verifyStaffToken } from "./lib/auth.js";
+import { startBackgroundSweeps } from "./services/jobs.js";
 
 async function main() {
   const conn = await createDbConnection();
@@ -10,7 +11,7 @@ async function main() {
     await seedDatabase(conn.db);
   }
 
-  const { app, setEmitter } = await buildApp({ db: conn.db });
+  const { app, setEmitter, push } = await buildApp({ db: conn.db });
 
   const io = new SocketIOServer(app.server, {
     cors: {
@@ -54,11 +55,18 @@ async function main() {
 
   setEmitter(io);
 
+  const stopSweeps = startBackgroundSweeps({
+    db: conn.db,
+    getEmitter: () => io,
+    push,
+  });
+
   const port = Number.parseInt(process.env.PORT ?? "3001", 10);
   await app.listen({ port, host: "0.0.0.0" });
   console.log(`Chef and Me API listening on http://0.0.0.0:${port}`);
 
   const shutdown = async () => {
+    stopSweeps();
     await app.close();
     await conn.close();
     process.exit(0);
