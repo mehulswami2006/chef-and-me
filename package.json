@@ -1,0 +1,24 @@
+{
+  "name": "chef-and-me",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@chef-and-me/shared && npm run build --workspace=@chef-and-me/db",
+    "typecheck": "npm run build --workspace=@chef-and-me/shared && npm run typecheck --workspace=@chef-and-me/db",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate": "npm run db:migrate --workspace=@chef-and-me/db",
+    "db:seed": "npm run db:seed --workspace=@chef-and-me/db",
+    "dev:api": "npm run dev --workspace=@chef-and-me/api",
+    "dev:web": "npm run dev --workspace=@chef-and-me/web"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}
