@@ -235,6 +235,27 @@ export function registerBookingRoutes(params: {
     };
   });
 
+  app.get("/api/tables/:id/status", async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const [tbl] = await db.select().from(tables).where(eq(tables.id, id));
+    if (!tbl) {
+      return reply.code(404).send({ error: "Table not found" });
+    }
+    const [settings] = await db
+      .select()
+      .from(restaurantSettings)
+      .where(eq(restaurantSettings.id, 1));
+    return {
+      table: {
+        id: tbl.id,
+        label: tbl.label,
+        capacity: tbl.capacity,
+        status: tbl.status,
+      },
+      nfcEnabled: settings?.nfcEnabled ?? true,
+    };
+  });
+
   app.post("/api/tables/:id/nfc-tap", async (req, reply) => {
     const { id } = req.params as { id: string };
     const parsed = NfcTapSchema.safeParse(req.body);

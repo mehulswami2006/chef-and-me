@@ -8,7 +8,9 @@ import { registerAuthRoutes } from "./routes/auth.js";
 import { registerBookingRoutes } from "./routes/bookings.js";
 import { registerCheckoutRoutes } from "./routes/checkout.js";
 import { registerInventoryRoutes } from "./routes/inventory.js";
+import { registerKitchenRoutes } from "./routes/kitchen.js";
 import { registerMenuRoutes } from "./routes/menu.js";
+import { registerSettingsAndReportRoutes } from "./routes/settings-reports.js";
 import type { RealtimeEmitter } from "./services/outbox.js";
 import {
   createPaymentProvider,
@@ -76,6 +78,13 @@ export async function buildApp(opts: BuildAppOptions): Promise<{
     getEmitter,
     push,
   });
+  registerKitchenRoutes({
+    app,
+    db: opts.db,
+    getEmitter,
+    push,
+  });
+  registerSettingsAndReportRoutes(app, opts.db, getEmitter);
 
   return { app, setEmitter, paymentProvider, push };
 }

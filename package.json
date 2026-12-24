@@ -8,8 +8,8 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@chef-and-me/shared && npm run build --workspace=@chef-and-me/db && npm run build --workspace=@chef-and-me/api",
-    "typecheck": "npm run build --workspace=@chef-and-me/shared && npm run build --workspace=@chef-and-me/db && npm run typecheck --workspace=@chef-and-me/api",
+    "build": "npm run build --workspace=@chef-and-me/shared && npm run build --workspace=@chef-and-me/db && npm run build --workspace=@chef-and-me/api && npm run build --workspace=@chef-and-me/web",
+    "typecheck": "npm run build --workspace=@chef-and-me/shared && npm run build --workspace=@chef-and-me/db && npm run typecheck --workspace=@chef-and-me/api && npm run typecheck --workspace=@chef-and-me/web",
     "test": "npm run test --workspaces --if-present",
     "db:migrate": "npm run db:migrate --workspace=@chef-and-me/db",
     "db:seed": "npm run db:seed --workspace=@chef-and-me/db",
