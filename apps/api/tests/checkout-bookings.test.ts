@@ -334,6 +334,17 @@ describe("checkout, payments, bookings, nfc & camera flows", () => {
     });
     expect(camRes.statusCode).toBe(200);
     expect(camRes.json().prompted).toBe(true);
+
+    const roisRes = await app.inject({
+      method: "GET",
+      url: "/api/internal/camera/rois",
+      headers: {
+        "x-internal-secret": "dev-camera-secret-change-in-production",
+      },
+    });
+    expect(roisRes.statusCode).toBe(200);
+    expect(roisRes.json().cameraDetectionEnabled).toBe(true);
+    expect(roisRes.json().tables).toHaveLength(4);
     expect(
       emitted.some((e) => e.event === "booking:vacancy_check"),
     ).toBe(true);

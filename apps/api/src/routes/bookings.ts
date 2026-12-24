@@ -584,6 +584,27 @@ export function registerBookingRoutes(params: {
     return result;
   });
 
+  app.get("/api/internal/camera/rois", async (req, reply) => {
+    if (!verifyCameraSecret(req.headers["x-internal-secret"])) {
+      return reply.code(401).send({ error: "Invalid internal camera secret" });
+    }
+    const [settings] = await db
+      .select()
+      .from(restaurantSettings)
+      .where(eq(restaurantSettings.id, 1));
+    const allTables = await db.select().from(tables).orderBy(asc(tables.label));
+    return {
+      cameraDetectionEnabled: settings?.cameraDetectionEnabled ?? false,
+      cameraEmptyConfirmSecs: settings?.cameraEmptyConfirmSecs ?? 90,
+      tables: allTables.map((t) => ({
+        id: t.id,
+        label: t.label,
+        status: t.status,
+        roi: t.cameraRoiJson,
+      })),
+    };
+  });
+
   app.post("/api/internal/camera/table-vacant", async (req, reply) => {
     if (!verifyCameraSecret(req.headers["x-internal-secret"])) {
       return reply.code(401).send({ error: "Invalid internal camera secret" });

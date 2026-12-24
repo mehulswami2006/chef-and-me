@@ -35,3 +35,4 @@ jobs:
       - run: npm test
         env:
           DATABASE_URL: postgres://chef:chefpass@localhost:5432/chef_and_me_test
+      - run: python3 -m unittest discover -s apps/camera-worker/tests
