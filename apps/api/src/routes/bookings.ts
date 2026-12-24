@@ -256,6 +256,101 @@ export function registerBookingRoutes(params: {
     };
   });
 
+  app.post("/api/bookings/:id/check-in", async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const { bookingToken } = (req.body ?? {}) as { bookingToken?: string };
+
+    const res = await db.transaction(async (tx) => {
+      const [bk] = await tx
+        .select()
+        .from(seatBookings)
+        .where(eq(seatBookings.id, id))
+        .for("update");
+      if (!bk || !bookingToken || bk.bookingToken !== bookingToken) {
+        return { kind: "NOT_FOUND" as const };
+      }
+      if (bk.status === "CHECKED_IN") {
+        return { kind: "OK" as const, tableId: bk.tableId };
+      }
+      if (bk.status !== "CONFIRMED" && bk.status !== "LATE_WARNING") {
+        return { kind: "INVALID" as const, status: bk.status };
+      }
+      assertBookingTransition(bk.status, "CHECKED_IN");
+      await tx
+        .update(seatBookings)
+        .set({ status: "CHECKED_IN", occupiedAt: new Date() })
+        .where(eq(seatBookings.id, bk.id));
+      await tx
+        .update(tables)
+        .set({ status: "OCCUPIED" })
+        .where(eq(tables.id, bk.tableId));
+      await enqueueOutboxEvents(tx, [
+        {
+          eventType: "table:status_changed",
+          room: "menu-public",
+          payload: { tableId: bk.tableId, status: "OCCUPIED" },
+        },
+        {
+          eventType: "table:status_changed",
+          room: "kitchen",
+          payload: { tableId: bk.tableId, status: "OCCUPIED" },
+        },
+      ]);
+      return { kind: "OK" as const, tableId: bk.tableId };
+    });
+
+    if (res.kind === "NOT_FOUND") return reply.code(404).send({ error: "Booking not found" });
+    if (res.kind === "INVALID") {
+      return reply.code(409).send({ error: `Cannot check in from ${res.status}` });
+    }
+    await flushOutbox(db, getEmitter());
+    return { ok: true, status: "OCCUPIED" };
+  });
+
+  app.post("/api/bookings/:id/leave", async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const { bookingToken } = (req.body ?? {}) as { bookingToken?: string };
+
+    const res = await db.transaction(async (tx) => {
+      const [bk] = await tx
+        .select()
+        .from(seatBookings)
+        .where(eq(seatBookings.id, id))
+        .for("update");
+      if (!bk || !bookingToken || bk.bookingToken !== bookingToken) {
+        return { kind: "NOT_FOUND" as const };
+      }
+      if (bk.status === "CHECKED_IN") {
+        assertBookingTransition(bk.status, "COMPLETED");
+        await tx
+          .update(seatBookings)
+          .set({ status: "COMPLETED", vacatedAt: new Date() })
+          .where(eq(seatBookings.id, bk.id));
+      }
+      await tx
+        .update(tables)
+        .set({ status: "AVAILABLE" })
+        .where(eq(tables.id, bk.tableId));
+      await enqueueOutboxEvents(tx, [
+        {
+          eventType: "table:status_changed",
+          room: "menu-public",
+          payload: { tableId: bk.tableId, status: "AVAILABLE" },
+        },
+        {
+          eventType: "table:status_changed",
+          room: "kitchen",
+          payload: { tableId: bk.tableId, status: "AVAILABLE" },
+        },
+      ]);
+      return { kind: "OK" as const };
+    });
+
+    if (res.kind === "NOT_FOUND") return reply.code(404).send({ error: "Booking not found" });
+    await flushOutbox(db, getEmitter());
+    return { ok: true, status: "AVAILABLE" };
+  });
+
   app.post("/api/tables/:id/nfc-tap", async (req, reply) => {
     const { id } = req.params as { id: string };
     const parsed = NfcTapSchema.safeParse(req.body);

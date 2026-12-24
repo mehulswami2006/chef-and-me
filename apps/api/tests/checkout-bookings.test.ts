@@ -384,6 +384,39 @@ describe("checkout, payments, bookings, nfc & camera flows", () => {
     });
     expect(disabledNfc.statusCode).toBe(409);
 
+    // Public config reflects nfcEnabled=false and manual fallback check-in/leave works
+    const pubCfg = await app.inject({ method: "GET", url: "/api/config/public" });
+    expect(pubCfg.statusCode).toBe(200);
+    expect(pubCfg.json().nfcEnabled).toBe(false);
+
+    const bk2Res = await app.inject({
+      method: "POST",
+      url: "/api/bookings",
+      payload: {
+        tableId: table2Id,
+        startTime: new Date().toISOString(),
+        partySize: 2,
+        customerName: "Riya",
+        customerPhone: "9876543212",
+      },
+    });
+    const bk2 = bk2Res.json().booking;
+    const manCheckIn = await app.inject({
+      method: "POST",
+      url: `/api/bookings/${bk2.id}/check-in`,
+      payload: { bookingToken: bk2.bookingToken },
+    });
+    expect(manCheckIn.statusCode).toBe(200);
+    expect(manCheckIn.json().status).toBe("OCCUPIED");
+
+    const manLeave = await app.inject({
+      method: "POST",
+      url: `/api/bookings/${bk2.id}/leave`,
+      payload: { bookingToken: bk2.bookingToken },
+    });
+    expect(manLeave.statusCode).toBe(200);
+    expect(manLeave.json().status).toBe("AVAILABLE");
+
     await app.close();
   });
 });

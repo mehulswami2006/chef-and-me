@@ -2,7 +2,11 @@ import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
-import type { AppDb } from "@chef-and-me/db";
+import fastifyStatic from "@fastify/static";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq, restaurantSettings, type AppDb } from "@chef-and-me/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerBookingRoutes } from "./routes/bookings.js";
@@ -61,6 +65,21 @@ export async function buildApp(opts: BuildAppOptions): Promise<{
 
   app.get("/api/health", async () => ({ status: "ok" }));
 
+  app.get("/api/config/public", async () => {
+    const [settings] = await opts.db
+      .select()
+      .from(restaurantSettings)
+      .where(eq(restaurantSettings.id, 1));
+    return {
+      restaurantName: settings?.name ?? "Chef and Me",
+      upiId: settings?.upiId ?? null,
+      nfcEnabled: settings?.nfcEnabled ?? true,
+      cameraDetectionEnabled: settings?.cameraDetectionEnabled ?? false,
+      paymentProvider: paymentProvider.name,
+      vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null,
+    };
+  });
+
   registerAuthRoutes(app, opts.db);
   registerMenuRoutes(app, opts.db, getEmitter);
   registerInventoryRoutes(app, opts.db, getEmitter);
@@ -85,6 +104,22 @@ export async function buildApp(opts: BuildAppOptions): Promise<{
     push,
   });
   registerSettingsAndReportRoutes(app, opts.db, getEmitter);
+
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const webDist = path.resolve(__dirname, "../../web/dist");
+  if (process.env.NODE_ENV !== "test" && existsSync(webDist)) {
+    await app.register(fastifyStatic, {
+      root: webDist,
+      prefix: "/",
+      wildcard: false,
+    });
+    app.setNotFoundHandler(async (req, reply) => {
+      if (req.url.startsWith("/api/") || req.url.startsWith("/socket.io/")) {
+        return reply.code(404).send({ error: "Not found" });
+      }
+      return reply.sendFile("index.html");
+    });
+  }
 
   return { app, setEmitter, paymentProvider, push };
 }
